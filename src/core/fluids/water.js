@@ -50,12 +50,17 @@ function flowInto(world, x, y, z, meta) {
   world.setBlock(x, y, z, BLOCK.WATER, meta);
 }
 
-/** True if the cell blocks downward flow (i.e. water can rest on it). */
-function blocksFall(world, x, y, z) {
+/** True if the cell is solid ground water can rest and spread on. */
+function solidGround(world, x, y, z) {
   const id = world.getBlockId(x, y, z);
-  if (id === BLOCK.WATER) return true; // merges instead
+  if (id === BLOCK.WATER) return false;
   const def = blockDefs[id];
   return def.solid && !def.washable;
+}
+
+/** ground OR water below (for the infinite-source rule). */
+function blocksFall(world, x, y, z) {
+  return world.getBlockId(x, y, z) === BLOCK.WATER || solidGround(world, x, y, z);
 }
 
 registerScheduledHandler(BLOCK.WATER, (world, x, y, z) => {
@@ -73,7 +78,12 @@ registerScheduledHandler(BLOCK.WATER, (world, x, y, z) => {
       const nx = x + DIRS[d][0], nz = z + DIRS[d][2];
       if (world.getBlockId(nx, y, nz) !== BLOCK.WATER) continue;
       const nm = world.getBlockMeta(nx, y, nz);
-      const eff = waterFalling(nm) ? 7 : waterLevel(nm); // falling doesn't feed sideways
+      // only a falling column node resting on SOLID ground feeds sideways
+      // (at source strength — matching its spread rule); mid-column and
+      // airborne falling nodes feed nothing
+      const eff = waterFalling(nm)
+        ? (solidGround(world, nx, y - 1, nz) ? 0 : 7)
+        : waterLevel(nm);
       bestHoriz = Math.min(bestHoriz, eff);
       if (waterLevel(nm) === 0 && !waterFalling(nm)) sources++;
     }
@@ -100,7 +110,10 @@ registerScheduledHandler(BLOCK.WATER, (world, x, y, z) => {
 
   // --- 2. spread ---------------------------------------------------------
   const eff = falling ? 0 : level;
-  if (!blocksFall(world, x, y - 1, z) && y > 0) {
+  if (world.getBlockId(x, y - 1, z) === BLOCK.WATER) {
+    return; // mid-column node: the water below handles the spreading
+  }
+  if (!solidGround(world, x, y - 1, z) && y > 0) {
     if (canFlowInto(world, x, y - 1, z, true, 0)) {
       flowInto(world, x, y - 1, z, FALLING);
     }

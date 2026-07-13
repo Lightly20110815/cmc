@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CMC — Voxel Sandbox</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #000; }
+    body { font-family: 'Courier New', monospace; user-select: none; }
+    #app { position: relative; width: 100%; height: 100%; }
+    canvas.game { display: block; }
+
+    /* crosshair */
+    #crosshair {
+      position: absolute; left: 50%; top: 50%; width: 20px; height: 20px;
+      transform: translate(-50%, -50%); pointer-events: none; z-index: 5;
+      mix-blend-mode: difference;
+    }
+    #crosshair::before, #crosshair::after {
+      content: ''; position: absolute; background: #ddd;
+    }
+    #crosshair::before { left: 9px; top: 0; width: 2px; height: 20px; }
+    #crosshair::after { left: 0; top: 9px; width: 20px; height: 2px; }
+
+    /* hotbar */
+    #hotbar {
+      position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
+      display: flex; gap: 2px; z-index: 5; pointer-events: none;
+    }
+    .slot {
+      width: 46px; height: 46px; background: rgba(20, 20, 20, 0.7);
+      border: 2px solid #555; display: flex; align-items: center;
+      justify-content: center; position: relative;
+    }
+    .slot.selected { border-color: #fff; box-shadow: 0 0 6px rgba(255,255,255,0.6); }
+    .slot canvas { width: 36px; height: 36px; image-rendering: pixelated; }
+    .slot .label {
+      position: absolute; bottom: -2px; right: 2px; font-size: 9px; color: #ccc;
+      text-shadow: 1px 1px 0 #000;
+    }
+
+    /* item name popup */
+    #itemname {
+      position: absolute; bottom: 64px; left: 50%; transform: translateX(-50%);
+      color: #fff; text-shadow: 1px 1px 0 #000; font-size: 15px; z-index: 5;
+      opacity: 0; transition: opacity 0.5s; pointer-events: none;
+    }
+
+    /* debug overlay */
+    #debug {
+      position: absolute; top: 6px; left: 6px; color: #fff; font-size: 12px;
+      text-shadow: 1px 1px 0 #000; z-index: 5; white-space: pre;
+      background: rgba(0,0,0,0.25); padding: 4px 6px; display: none;
+      pointer-events: none;
+    }
+
+    /* chat */
+    #chatlog {
+      position: absolute; bottom: 70px; left: 8px; width: 480px; z-index: 5;
+      color: #fff; font-size: 13px; text-shadow: 1px 1px 0 #000;
+      pointer-events: none;
+    }
+    #chatlog div { background: rgba(0,0,0,0.35); padding: 1px 6px; margin-top: 1px; }
+    #chatinput {
+      position: absolute; bottom: 40px; left: 8px; width: 480px; z-index: 6;
+      background: rgba(0,0,0,0.6); border: 1px solid #888; color: #fff;
+      font-family: inherit; font-size: 14px; padding: 4px 8px; display: none;
+      outline: none;
+    }
+
+    /* modal panels (inventory, chest, pause) */
+    .modal {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      background: rgba(28, 28, 32, 0.95); border: 2px solid #666; z-index: 10;
+      padding: 14px; color: #ddd; display: none; max-width: 80vw;
+    }
+    .modal h3 { margin-bottom: 8px; font-size: 14px; color: #fff; }
+    .modal .grid { display: grid; grid-template-columns: repeat(9, 44px); gap: 3px; }
+    .modal .cell {
+      width: 44px; height: 44px; background: #1a1a1a; border: 1px solid #555;
+      display: flex; align-items: center; justify-content: center;
+      position: relative; cursor: pointer;
+    }
+    .modal .cell:hover { border-color: #aaa; }
+    .modal .cell canvas { width: 34px; height: 34px; image-rendering: pixelated; }
+    .modal .cell .count {
+      position: absolute; bottom: 0; right: 3px; font-size: 11px; color: #fff;
+      text-shadow: 1px 1px 0 #000;
+    }
+    .modal .hint { margin-top: 8px; font-size: 11px; color: #999; }
+
+    /* overlays */
+    #overlay {
+      position: absolute; inset: 0; background: rgba(10, 12, 20, 0.85); z-index: 20;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      color: #fff; text-align: center;
+    }
+    #overlay h1 { font-size: 42px; letter-spacing: 4px; margin-bottom: 12px; }
+    #overlay p { color: #aab; margin: 4px 0; font-size: 14px; }
+    #overlay .controls { margin-top: 16px; font-size: 12px; color: #889; line-height: 1.7; }
+    #overlay button {
+      margin-top: 20px; padding: 10px 34px; font-size: 17px; cursor: pointer;
+      background: #3a6; color: #fff; border: 2px solid #6c9; font-family: inherit;
+    }
+    #overlay button:hover { background: #4b7; }
+    #overlay input {
+      padding: 6px 10px; font-family: inherit; font-size: 14px; width: 200px;
+      background: #111; color: #fff; border: 1px solid #666; text-align: center;
+    }
+    #progress { width: 300px; height: 8px; background: #223; margin-top: 18px; display: none; }
+    #progress div { height: 100%; width: 0%; background: #5c8; }
+
+    #watertint {
+      position: absolute; inset: 0; background: rgba(20, 60, 140, 0.35);
+      z-index: 3; display: none; pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="crosshair" style="display:none"></div>
+    <div id="hotbar"></div>
+    <div id="itemname"></div>
+    <div id="debug"></div>
+    <div id="chatlog"></div>
+    <input id="chatinput" autocomplete="off" spellcheck="false" />
+    <div id="watertint"></div>
+
+    <div class="modal" id="inventory">
+      <h3>Blocks — click to put into the selected hotbar slot</h3>
+      <div class="grid" id="invgrid"></div>
+      <div class="hint">E / Esc to close</div>
+    </div>
+
+    <div class="modal" id="chestui">
+      <h3>Chest <span id="chestsignal" style="color:#e66"></span></h3>
+      <div class="grid" id="chestgrid"></div>
+      <div class="hint">Left click: put a stack of the selected item / take stack &nbsp; Right click: put one / take half</div>
+    </div>
+
+    <div id="overlay">
+      <h1>CMC</h1>
+      <p>A Three.js voxel sandbox with terrain, daylight, water and a full redstone engine.</p>
+      <p style="margin-top:14px">Seed: <input id="seedinput" placeholder="random" /></p>
+      <button id="playbtn">Play</button>
+      <div id="progress"><div></div></div>
+      <div class="controls">
+        WASD move · Space jump (double-tap: fly) · Shift sneak/descend · Ctrl sprint<br/>
+        Left click break · Right click place/use · Middle click pick block · Wheel/1-9 hotbar<br/>
+        E inventory · T or / chat &amp; commands (/time set day, /demo, /seed, /tp) · F3 debug · Esc pause
+      </div>
+    </div>
+  </div>
+  <script type="module" src="/src/client/main.js"></script>
+</body>
+</html>

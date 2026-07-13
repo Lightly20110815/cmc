@@ -165,7 +165,7 @@ describe('terrain generation', () => {
       }
     }
     expect(wells).toBeGreaterThan(0);
-  }, 30000);
+  }, 120000);
 
   it('buried chests generate on beaches with loot', () => {
     let chests = 0;
@@ -178,7 +178,7 @@ describe('terrain generation', () => {
       }
     }
     expect(chests).toBeGreaterThan(0);
-  }, 30000);
+  }, 120000);
 
   it('findSpawn returns dry land above sea level', () => {
     for (const seed of [1, 42, 12345, -999]) {

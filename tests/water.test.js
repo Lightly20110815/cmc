@@ -95,6 +95,19 @@ describe('water flow', () => {
     expect(waterLevel(w.getBlockMeta(0, Y, 0))).toBe(0);
   });
 
+  it('waterfall pools settle: no perpetual oscillation ticks', () => {
+    const w = makeWorld();
+    floorAt(w, 20);
+    floorAt(w, 24, 3); // upper shelf
+    w.setBlock(0, 25, 0, BLOCK.WATER, 0); // source spills off the shelf edge
+    tick(w, 400); // plenty of time to reach equilibrium
+    const before = w.scheduler.size;
+    tick(w, 100);
+    // equilibrium: the scheduler must go quiet (no self-sustaining ticks)
+    expect(w.scheduler.size).toBe(0);
+    expect(before).toBe(0);
+  });
+
   it('sources do not flow uphill or displace solid blocks', () => {
     const w = makeWorld();
     floorAt(w, 20);
